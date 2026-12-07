@@ -1,0 +1,144 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import { getEffect } from '../data/effects';
+
+interface Props {
+  slug: string;
+}
+
+const effect = getEffect(Astro.props.slug);
+---
+
+<BaseLayout title={`${effect.title} — CSS Effect Collection`} description={effect.summary}>
+  <header class="effect-head">
+    <a class="back mono" href="/">← All effects</a>
+    <div class="meta mono">
+      <span class="chip" data-tech={effect.tech}>{effect.tech}</span>
+      {effect.tags.map((t) => <span class="chip">{t}</span>)}
+    </div>
+    <h1>{effect.title}</h1>
+    <p class="summary">{effect.summary}</p>
+    {
+      effect.source && (
+        <p class="source mono">
+          Seen on{' '}
+          <a href={effect.source.url} target="_blank" rel="noreferrer">
+            {effect.source.label} ↗
+          </a>
+        </p>
+      )
+    }
+  </header>
+
+  <main id="demo">
+    <slot />
+  </main>
+
+  {
+    Astro.slots.has('notes') && (
+      <section class="notes" aria-labelledby="how">
+        <h2 id="how">How it works</h2>
+        <slot name="notes" />
+      </section>
+    )
+  }
+
+  <footer class="foot mono">
+    <a href="/">← Back to the collection</a>
+  </footer>
+</BaseLayout>
+
+<style>
+  .effect-head {
+    max-width: 64rem;
+    margin: 0 auto;
+    padding: 2rem var(--edge) 1rem;
+  }
+
+  .back {
+    color: var(--dim);
+    text-decoration: none;
+  }
+
+  .back:hover {
+    color: var(--ink);
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 2.2rem 0 1rem;
+  }
+
+  h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 400;
+    text-transform: uppercase;
+    font-size: clamp(2.6rem, 7vw, 5rem);
+    line-height: 0.92;
+  }
+
+  .summary {
+    max-width: 40rem;
+    margin: 1rem 0 0.6rem;
+    color: var(--dim);
+    font-size: 1.1rem;
+  }
+
+  .source {
+    color: var(--dim);
+    margin: 0;
+  }
+
+  .notes {
+    max-width: 52rem;
+    margin: 0 auto;
+    padding: 4rem var(--edge) 2rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .notes h2 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    text-transform: uppercase;
+    font-size: 2rem;
+    margin: 0 0 1rem;
+  }
+
+  .notes :global(h3) {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    font-size: 0.75rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent-2);
+    margin: 2.4rem 0 0.8rem;
+  }
+
+  .notes :global(p),
+  .notes :global(li) {
+    color: #cfcac0;
+  }
+
+  .notes :global(ol),
+  .notes :global(ul) {
+    padding-left: 1.2rem;
+  }
+
+  .notes :global(li + li) {
+    margin-top: 0.4rem;
+  }
+
+  .foot {
+    max-width: 52rem;
+    margin: 0 auto;
+    padding: 3rem var(--edge) 4rem;
+  }
+
+  .foot a {
+    color: var(--dim);
+    text-decoration: none;
+  }
+</style>

@@ -1,0 +1,73 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import EffectTile from '../components/EffectTile.astro';
+import { effects } from '../data/effects';
+
+const sorted = [...effects].sort((a, b) => b.added.localeCompare(a.added));
+---
+
+<BaseLayout title="CSS Effect Collection">
+  <header class="hero">
+    <p class="mono kicker">Field notes · {effects.length} {effects.length === 1 ? 'effect' : 'effects'}</p>
+    <h1>
+      <span>CSS Effect</span>
+      <span class="outline">Collection</span>
+    </h1>
+    <p class="intro">
+      Effects and properties I've spotted around the web and want to remember. Each tile opens a
+      working demo with notes on how it's built.
+    </p>
+  </header>
+
+  <main class="grid">
+    {sorted.map((effect, i) => <EffectTile effect={effect} index={i} />)}
+  </main>
+</BaseLayout>
+
+<style>
+  .hero {
+    max-width: 80rem;
+    margin: 0 auto;
+    padding: clamp(3rem, 10vh, 7rem) var(--edge) 3rem;
+  }
+
+  .kicker {
+    color: var(--dim);
+    margin: 0 0 1.2rem;
+  }
+
+  h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 400;
+    text-transform: uppercase;
+    font-size: clamp(3.4rem, 11vw, 9rem);
+    line-height: 0.88;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .outline {
+    color: transparent;
+    -webkit-text-stroke: 1.5px var(--ink);
+    /* drop-shadow follows the painted stroke only, so the hollow letters stay hollow */
+    filter: drop-shadow(-3px 0 0 color-mix(in srgb, var(--accent) 70%, transparent))
+      drop-shadow(3px 0 0 color-mix(in srgb, var(--accent-2) 70%, transparent));
+  }
+
+  .intro {
+    max-width: 34rem;
+    margin: 1.6rem 0 0;
+    color: var(--dim);
+    font-size: 1.15rem;
+  }
+
+  .grid {
+    max-width: 80rem;
+    margin: 0 auto;
+    padding: 0 var(--edge) 6rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+    gap: 1.25rem;
+  }
+</style>

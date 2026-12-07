@@ -1,0 +1,75 @@
+---
+/* CSS-only teaser of the WebGL effect: the channels drift apart in bursts, like a fast flick. */
+---
+
+<div class="preview" aria-hidden="true">
+  <div class="stack">
+    <span class="word" data-ch="r">SCROLL</span>
+    <span class="word" data-ch="g">SCROLL</span>
+    <span class="word" data-ch="b">SCROLL</span>
+  </div>
+  <div class="bars">
+    <i></i><i></i><i></i>
+  </div>
+</div>
+
+<style>
+  .preview {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 30% 20%, #1b1b1b, transparent 60%),
+      #070707;
+  }
+
+  .stack {
+    position: relative;
+    display: grid;
+    isolation: isolate;
+  }
+
+  .word {
+    grid-area: 1 / 1;
+    font-family: var(--font-display);
+    font-size: clamp(3rem, 6vw, 4.4rem);
+    line-height: 1;
+    letter-spacing: 0.02em;
+    mix-blend-mode: screen;
+    animation: split 3.2s var(--ease-out) infinite;
+  }
+
+  .word[data-ch='r'] { color: #ff0000; --dx: 1; }
+  .word[data-ch='g'] { color: #00ff00; --dx: 0; }
+  .word[data-ch='b'] { color: #0000ff; --dx: -1; }
+
+  .bars {
+    position: absolute;
+    inset: auto 1.4rem 1.2rem;
+    display: grid;
+    gap: 6px;
+  }
+
+  .bars i {
+    height: 2px;
+    background: var(--line);
+    transform-origin: left;
+  }
+
+  .bars i:nth-child(2) { width: 70%; }
+  .bars i:nth-child(3) { width: 45%; }
+
+  /* quick kick, slow settle — same feel as the shader's fast-rise / slow-decay velocity */
+  @keyframes split {
+    0%, 55%, 100% { transform: translateX(0) skewX(0); }
+    60% { transform: translateX(calc(var(--dx) * 9px)) skewX(calc(var(--dx) * -6deg)); }
+    68% { transform: translateX(calc(var(--dx) * 6px)) skewX(calc(var(--dx) * -4deg)); }
+    85% { transform: translateX(calc(var(--dx) * 1px)) skewX(0); }
+  }
+
+  :global(.tile:hover) .word {
+    animation-duration: 1.4s;
+  }
+</style>

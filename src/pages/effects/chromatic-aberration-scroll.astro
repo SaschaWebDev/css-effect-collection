@@ -1,0 +1,501 @@
+---
+import { Code } from 'astro:components';
+import EffectLayout from '../../layouts/EffectLayout.astro';
+
+const sections = [
+  {
+    title: 'Morning edition',
+    note: '5 prints',
+    rows: [
+      { title: 'Sunday arches over the lagoon', meta: 'Giclée · A3', price: '$50' },
+      { title: 'Yellow bus, early light', meta: 'Giclée · A3', price: '$50' },
+      { title: 'The tailor on the corner', meta: 'Giclée · A2', price: '$85' },
+      { title: 'Market day, second stall', meta: 'Giclée · A3', price: '$50' },
+      { title: 'Two umbrellas', meta: 'Giclée · A4', price: '$35' },
+    ],
+  },
+  {
+    title: 'Night edition',
+    note: '5 prints',
+    rows: [
+      { title: 'Generator hum', meta: 'Giclée · A2', price: '$85' },
+      { title: 'Blue hour on the bridge', meta: 'Giclée · A3', price: '$50' },
+      { title: 'Last ferry home', meta: 'Giclée · A3', price: '$50' },
+      { title: 'Rooftop, after the rain', meta: 'Giclée · A2', price: '$85' },
+      { title: 'Everyone dancing at once', meta: 'Giclée · A1', price: '$140' },
+    ],
+  },
+];
+
+let n = 0;
+
+const velocityCode = `// every frame: how far did we scroll in the last ~100ms?
+trail.push({ at: now, top: scrollY });
+while (trail.length > 2 && now - trail[0].at > 100) trail.shift();
+const pxPerSec = (scrollY - trail[0].top) / Math.max(now - trail[0].at, 16) * 1000;
+const target = clamp(pxPerSec / 2000, -1, 1);
+
+// asymmetric smoothing: jump to speed fast (14/s), let go slowly (4/s)
+const rate = Math.abs(target) > Math.abs(velocity) ? 14 : 4;
+velocity = lerp(velocity, target, Math.min(1, dt * rate));`;
+
+const imageCode = `// vertex: the plane bows along its width
+p.y += sin(uv.x * PI) * uVelocity * 0.09;
+
+// fragment: R sampled above, B below, G in place
+float split = uVelocity * 0.028 + uHover * 0.0025;
+vec3 c = vec3(
+  texture2D(uTex, uv + vec2(0.0, split)).r,
+  texture2D(uTex, uv).g,
+  texture2D(uTex, uv - vec2(0.0, split)).b
+);`;
+
+const textCode = `// vertex: the line leans (shear), proportional to its own height
+p.x += p.y * uVelocity * 0.3 * (uSize.y / uSize.x);
+
+// fragment: horizontal split, ~4px at full speed; keep the union of alphas
+float split = uVelocity * 4.0 / uSize.x;
+vec4 a = texture2D(uTex, uv + vec2(split, 0.0));
+vec4 b = texture2D(uTex, uv);
+vec4 d = texture2D(uTex, uv - vec2(split, 0.0));
+gl_FragColor = vec4(a.r, b.g, d.b, max(max(a.a, b.a), d.a));`;
+
+const cssCode = `/* the DOM copy stays for layout, links and screen readers, but paints nothing */
+html[data-motion] [data-gl='title'],
+html[data-motion] [data-gl='price'] { color: transparent; }
+html[data-motion] [data-gl='image'] img { opacity: 0; }
+
+/* the overlay sits on top and lets every click through */
+.gl-overlay { position: fixed; inset: 0; pointer-events: none; z-index: 5; }`;
+---
+
+<EffectLayout slug="chromatic-aberration-scroll">
+  <div class="list" id="chromatic-list">
+    <p class="hint mono">Scroll — fast, then slow — and watch the edges.</p>
+    {
+      sections.map((section) => (
+        <section class="section" aria-label={section.title}>
+          <header class="section-head" data-reveal>
+            <h2 data-gl="heading">{section.title}</h2>
+            <span class="note mono">{section.note}</span>
+          </header>
+          <ul class="rows">
+            {section.rows.map((row) => {
+              n += 1;
+              const id = String(n).padStart(2, '0');
+              const src = `/demo/chromatic/poster-${id}.svg`;
+              return (
+                <li data-reveal>
+                  <a class="row" href="#chromatic-list">
+                    <span class="thumb" data-gl="image" data-src={src}>
+                      <img src={src} alt="" width="524" height="720" loading="lazy" decoding="async" />
+                    </span>
+                    <span class="text">
+                      <span class="title" data-gl="title">{row.title}</span>
+                      <span class="meta mono" data-gl="meta">
+                        No. {String(n).padStart(3, '0')} · {row.meta}
+                      </span>
+                    </span>
+                    <span class="price" data-gl="price">{row.price}</span>
+                    <span class="go mono" aria-hidden="true">→</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))
+    }
+  </div>
+
+  <aside class="panel mono" id="tuner" aria-label="Effect controls">
+    <div class="readout">
+      <span>velocity</span>
+      <span class="meter"><i id="meter"></i></span>
+      <output id="vel">+0.00</output>
+    </div>
+    <label>strength <input type="range" min="0" max="4" step="0.1" value="1" data-key="strength" /><output>1</output></label>
+    <label>full speed <input type="range" min="500" max="5000" step="100" value="2000" data-key="maxSpeed" /><output>2000</output></label>
+    <label>rise <input type="range" min="1" max="30" step="1" value="14" data-key="rise" /><output>14</output></label>
+    <label>fall <input type="range" min="0.5" max="20" step="0.5" value="4" data-key="fall" /><output>4</output></label>
+    <label class="check"><input type="checkbox" id="show-dom" /> show DOM layer</label>
+    <p class="nogl" hidden>WebGL unavailable — showing the plain list.</p>
+  </aside>
+
+  <Fragment slot="notes">
+    <p>
+      This one isn't pure CSS. The colour split on <em>images</em> needs per-channel sampling, so
+      it's WebGL (three.js). CSS still does most of the work: it lays out the page, makes the DOM
+      copies invisible, and makes the overlay click-through.
+    </p>
+
+    <h3>The architecture</h3>
+    <ol>
+      <li>
+        The list is ordinary HTML. Each piece that should be distorted carries
+        <code>data-gl="image|title|price|meta|heading"</code>.
+      </li>
+      <li>
+        A fixed, transparent canvas with <code>pointer-events: none</code> sits over the page. Its
+        orthographic camera works in CSS pixels, so each <code>[data-gl]</code> element gets a plane
+        at its <code>getBoundingClientRect()</code>, re-placed every frame against
+        <code>scrollY</code>.
+      </li>
+      <li>
+        Images become textures directly. Text is drawn into a 2D canvas using the element's own
+        computed font, so it matches the DOM pixel for pixel.
+      </li>
+      <li>
+        Once the overlay runs, <code>html[data-motion]</code> hides the DOM copies. Without WebGL or
+        JS, nothing is hidden and the plain list still works.
+      </li>
+    </ol>
+
+    <h3>1 · Scroll velocity</h3>
+    <p>
+      This is where the effect gets its feel. Velocity is measured over a short window, then
+      smoothed <em>asymmetrically</em>: it kicks in almost instantly and bleeds off over about half
+      a second. Try the <em>rise</em> and <em>fall</em> sliders.
+    </p>
+    <Code code={velocityCode} lang="ts" theme="vitesse-dark" />
+
+    <h3>2 · Images: bow + vertical split</h3>
+    <p>
+      The plane is subdivided (24×10) so the vertex shader can bend it. In the fragment shader,
+      the red and blue channels are read from slightly shifted UVs in opposite directions along the
+      scroll axis.
+    </p>
+    <Code code={imageCode} lang="glsl" theme="vitesse-dark" />
+
+    <h3>3 · Text: shear + horizontal split</h3>
+    <p>
+      Text splits <em>across</em> the scroll direction and leans like italics, which makes small
+      type look smeared by motion. The alpha is the max of the three samples, so the fringes stay
+      visible over a transparent background.
+    </p>
+    <Code code={textCode} lang="glsl" theme="vitesse-dark" />
+
+    <h3>4 · The CSS side</h3>
+    <Code code={cssCode} lang="css" theme="vitesse-dark" />
+
+    <h3>Why not pure CSS?</h3>
+    <p>
+      <code>text-shadow</code> with a red and a cyan copy (driven by a <code>--velocity</code>
+      custom property) gets close for text, and the tile preview on the index page does exactly
+      that. An SVG filter (<code>feColorMatrix</code> to isolate channels plus <code>feOffset</code>)
+      can split images too, but it's heavy to animate per frame and can't bend the plane. The WebGL
+      overlay does both cheaply and keeps the DOM accessible.
+    </p>
+
+    <h3>Extras along for the ride</h3>
+    <ul>
+      <li>Rows reveal top-first, 130 ms apart, once their textures are ready (a noisy upward wipe for images, rising words for text).</li>
+      <li>Hover zooms the image a little (+0.08) and nudges the text 10 px.</li>
+      <li>Light parallax: the image UV drifts with the element's position in the viewport.</li>
+      <li><code>prefers-reduced-motion</code> sets velocity to 0 and shows everything immediately.</li>
+    </ul>
+  </Fragment>
+</EffectLayout>
+
+<script>
+  import { config, mountChromaticScroll } from '../../scripts/chromatic-scroll';
+
+  const list = document.getElementById('chromatic-list')!;
+  const handle = mountChromaticScroll(list);
+
+  const panel = document.getElementById('tuner')!;
+  if (!handle) {
+    panel.querySelector<HTMLElement>('.nogl')!.hidden = false;
+  }
+
+  for (const input of panel.querySelectorAll<HTMLInputElement>('input[type=range]')) {
+    const out = input.nextElementSibling as HTMLOutputElement;
+    input.addEventListener('input', () => {
+      const key = input.dataset.key as keyof typeof config;
+      config[key] = Number(input.value);
+      out.value = input.value;
+    });
+  }
+
+  document.getElementById('show-dom')!.addEventListener('change', (e) => {
+    document.documentElement.toggleAttribute('data-debug', (e.target as HTMLInputElement).checked);
+  });
+
+  const meter = document.getElementById('meter')!;
+  const vel = document.getElementById('vel') as HTMLOutputElement;
+  const tick = () => {
+    const v = handle?.velocity ?? 0;
+    meter.style.transform = `scaleX(${v.toFixed(3)})`;
+    vel.value = `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`;
+    requestAnimationFrame(tick);
+  };
+  tick();
+</script>
+
+<style>
+  .list {
+    max-width: 64rem;
+    margin: 0 auto;
+    padding: 1rem var(--edge) 6rem;
+  }
+
+  .hint {
+    color: var(--dim);
+    margin: 0 0 3rem;
+  }
+
+  .section + .section {
+    margin-top: 4rem;
+  }
+
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem 1rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .section-head h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 400;
+    text-transform: uppercase;
+    font-size: clamp(1.6rem, 3vw, 2.2rem);
+    line-height: 1.1;
+  }
+
+  .note,
+  .meta {
+    color: var(--dim);
+  }
+
+  .rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 23rem minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 2.5rem;
+    padding: 1.5rem 0.25rem;
+    color: inherit;
+    text-decoration: none;
+    transition: background 0.2s ease;
+  }
+
+  .row::before,
+  .rows li:last-child .row::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: var(--line);
+  }
+
+  .row::before {
+    top: 0;
+  }
+
+  .rows li:last-child .row::after {
+    bottom: 0;
+  }
+
+  .row:hover {
+    background: color-mix(in srgb, var(--ink) 4%, transparent);
+  }
+
+  .thumb {
+    display: block;
+    width: 23rem;
+    aspect-ratio: 524 / 720;
+    max-height: 30rem;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
+  }
+
+  .thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+
+  .title {
+    font-size: 1.15rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .price {
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+    white-space: nowrap;
+  }
+
+  .go {
+    color: var(--dim);
+    transition: transform 0.2s ease;
+  }
+
+  .row:hover .go {
+    color: var(--ink);
+    transform: translateX(3px);
+  }
+
+  @media (max-width: 60rem) {
+    .row {
+      grid-template-columns: 17.5rem minmax(0, 1fr) auto auto;
+      gap: 1.75rem;
+    }
+    .thumb {
+      width: 17.5rem;
+    }
+  }
+
+  @media (max-width: 40rem) {
+    .row {
+      grid-template-columns: 9rem minmax(0, 1fr) auto;
+      gap: 1rem;
+    }
+    .thumb {
+      width: 9rem;
+    }
+    .go {
+      display: none;
+    }
+  }
+
+  /* ── WebGL overlay on: the DOM copies keep their layout but paint nothing ── */
+  :global(html[data-motion]) [data-gl='heading'],
+  :global(html[data-motion]) [data-gl='title'],
+  :global(html[data-motion]) [data-gl='meta'],
+  :global(html[data-motion]) [data-gl='price'] {
+    color: transparent;
+  }
+
+  :global(html[data-motion]) .thumb {
+    background: none;
+  }
+
+  :global(html[data-motion]) .thumb img {
+    opacity: 0;
+  }
+
+  /* debug: show the DOM layer under the overlay to check alignment */
+  :global(html[data-motion][data-debug]) [data-gl] {
+    outline: 1px dashed #ff00ff;
+    outline-offset: -1px;
+  }
+
+  :global(html[data-motion][data-debug]) [data-gl]:not([data-gl='image']) {
+    color: rgb(255 0 255 / 0.55);
+  }
+
+  :global(html[data-motion][data-debug]) .thumb img {
+    opacity: 0.25;
+  }
+
+  :global(.gl-overlay) {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  /* ── tuning panel ── */
+  .panel {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 10;
+    width: 15.5rem;
+    display: grid;
+    gap: 0.55rem;
+    padding: 0.9rem 1rem;
+    background: rgb(10 10 10 / 0.86);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    color: var(--dim);
+    font-size: 0.6rem;
+  }
+
+  .panel label {
+    display: grid;
+    grid-template-columns: 5.2rem 1fr 2.4rem;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .panel output {
+    color: var(--ink);
+    text-align: right;
+  }
+
+  .panel input[type='range'] {
+    width: 100%;
+    accent-color: var(--accent-2);
+  }
+
+  .panel .check {
+    display: flex;
+    gap: 0.5rem;
+    cursor: pointer;
+  }
+
+  .readout {
+    display: grid;
+    grid-template-columns: 5.2rem 1fr 2.4rem;
+    align-items: center;
+    gap: 0.5rem;
+    padding-bottom: 0.55rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .meter {
+    position: relative;
+    height: 6px;
+    background: var(--line);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .meter i {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 50%;
+    transform-origin: left;
+    transform: scaleX(0);
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  }
+
+  .nogl {
+    margin: 0;
+    color: var(--accent);
+  }
+
+  @media (max-width: 40rem) {
+    .panel {
+      left: 1rem;
+      width: auto;
+    }
+  }
+</style>
