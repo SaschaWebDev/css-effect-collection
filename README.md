@@ -32,3 +32,5 @@ Hosted on Cloudflare Workers (static assets) at **https://css.saschamajewsky.de*
 npx wrangler login   # once
 npm run deploy       # astro build && wrangler deploy
 ```
+
+Every push to `main` also deploys automatically via `.github/workflows/deploy.yml`. This needs the repo secrets `CLOUDFLARE_API_TOKEN` (an "Edit Cloudflare Workers" token) and `CLOUDFLARE_ACCOUNT_ID`.
