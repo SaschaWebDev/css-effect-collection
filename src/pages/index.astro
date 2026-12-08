@@ -1,14 +1,33 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import EffectTile from '../components/EffectTile.astro';
-import { effects } from '../data/effects';
+import { effects, properties } from '../data/effects';
 
-const sorted = [...effects].sort((a, b) => b.added.localeCompare(a.added));
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+const sections = [
+  {
+    id: 'effects',
+    title: 'Effect showcases',
+    blurb: 'Complete effects rebuilt from sites I liked: a working demo and a breakdown of how the pieces fit.',
+    items: effects,
+    empty: 'No showcases yet.',
+  },
+  {
+    id: 'properties',
+    title: 'Properties to keep in mind',
+    blurb: 'Single CSS properties and values that are easy to forget, each with a minimal example.',
+    items: properties,
+    empty: 'Nothing pinned yet. Add an entry with kind: "property" in src/data/effects.ts.',
+  },
+];
 ---
 
 <BaseLayout title="CSS Effect Collection">
   <header class="hero">
-    <p class="mono kicker">Field notes · {effects.length} {effects.length === 1 ? 'effect' : 'effects'}</p>
+    <p class="mono kicker">
+      Field notes · {plural(effects.length, 'showcase', 'showcases')} · {plural(properties.length, 'property', 'properties')}
+    </p>
     <h1>
       <span>CSS Effect</span>
       <span class="outline">Collection</span>
@@ -17,10 +36,43 @@ const sorted = [...effects].sort((a, b) => b.added.localeCompare(a.added));
       Effects and properties I've spotted around the web and want to remember. Each tile opens a
       working demo with notes on how it's built.
     </p>
+
+    <nav class="jump mono" aria-label="Sections">
+      {
+        sections.map((s) => (
+          <a href={`#${s.id}`}>
+            {s.title}
+            <span class="count">{s.items.length}</span>
+          </a>
+        ))
+      }
+    </nav>
   </header>
 
-  <main class="grid">
-    {sorted.map((effect, i) => <EffectTile effect={effect} index={i} />)}
+  <main>
+    {
+      sections.map((s) => (
+        <section class="section" id={s.id} data-kind={s.id} aria-labelledby={`${s.id}-title`}>
+          <header class="section-head">
+            <h2 id={`${s.id}-title`}>
+              {s.title}
+              <span class="count mono">{String(s.items.length).padStart(2, '0')}</span>
+            </h2>
+            <p>{s.blurb}</p>
+          </header>
+
+          {s.items.length > 0 ? (
+            <div class="grid">
+              {s.items.map((entry, i) => (
+                <EffectTile effect={entry} index={i} />
+              ))}
+            </div>
+          ) : (
+            <p class="empty mono">{s.empty}</p>
+          )}
+        </section>
+      ))
+    }
   </main>
 </BaseLayout>
 
@@ -28,7 +80,7 @@ const sorted = [...effects].sort((a, b) => b.added.localeCompare(a.added));
   .hero {
     max-width: 80rem;
     margin: 0 auto;
-    padding: clamp(3rem, 10vh, 7rem) var(--edge) 3rem;
+    padding: clamp(3rem, 10vh, 7rem) var(--edge) 2rem;
   }
 
   .kicker {
@@ -62,12 +114,113 @@ const sorted = [...effects].sort((a, b) => b.added.localeCompare(a.added));
     font-size: 1.15rem;
   }
 
-  .grid {
+  .jump {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 2.2rem;
+  }
+
+  .jump a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.5rem 0.6rem 0.5rem 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--ink);
+    text-decoration: none;
+    transition: border-color 0.2s ease;
+  }
+
+  .jump a:hover {
+    border-color: #4a4843;
+  }
+
+  .count {
+    color: var(--dim);
+  }
+
+  .jump .count {
+    min-width: 1.6rem;
+    padding: 0.1rem 0.4rem;
+    border-radius: 999px;
+    background: var(--panel);
+    text-align: center;
+  }
+
+  .section {
     max-width: 80rem;
     margin: 0 auto;
-    padding: 0 var(--edge) 6rem;
+    padding: 3.5rem var(--edge) 2rem;
+    scroll-margin-top: 1rem;
+  }
+
+  .section:last-child {
+    padding-bottom: 6rem;
+  }
+
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.6rem 2rem;
+    padding-bottom: 1rem;
+    margin-bottom: 1.5rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .section-head h2 {
+    display: flex;
+    align-items: baseline;
+    gap: 0.8rem;
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 400;
+    text-transform: uppercase;
+    font-size: clamp(1.8rem, 4vw, 2.8rem);
+    line-height: 1;
+  }
+
+  .section-head h2 .count {
+    font-size: 0.8rem;
+  }
+
+  /* each section gets its own accent so they read as different things at a glance */
+  .section[data-kind='effects'] .section-head h2 .count {
+    color: var(--accent);
+  }
+
+  .section[data-kind='properties'] .section-head h2 .count {
+    color: var(--accent-2);
+  }
+
+  .section-head p {
+    max-width: 30rem;
+    margin: 0;
+    color: var(--dim);
+  }
+
+  .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
     gap: 1.25rem;
+    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  }
+
+  /* property cards are smaller notes: tighter, denser grid */
+  .section[data-kind='properties'] .grid {
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: 1rem;
+  }
+
+  .empty {
+    margin: 0;
+    padding: 2.2rem 1.2rem;
+    border: 1px dashed var(--line);
+    border-radius: var(--radius);
+    color: var(--dim);
+    text-align: center;
+    line-height: 1.8;
   }
 </style>

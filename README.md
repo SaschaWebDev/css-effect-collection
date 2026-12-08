@@ -16,11 +16,16 @@ npm run build    # static output in dist/
 | --- | --- | --- |
 | [Chromatic Aberration Scroll](src/pages/effects/chromatic-aberration-scroll.astro) | WebGL (three.js) | shutabug.com, shop list view |
 
-## Adding an effect
+## Adding an entry
 
-1. **Register it** in `src/data/effects.ts` (slug, title, summary, tags, tech, source).
-2. **Create the page** `src/pages/effects/<slug>.astro` wrapped in `<EffectLayout slug="<slug>">`. Put the demo in the default slot and the explanation in `<Fragment slot="notes">`.
-3. **Give it a tile preview** in `src/components/previews/<Name>Preview.astro`, an absolutely positioned, CSS-only teaser. Map the slug to it in `src/components/EffectTile.astro`. Without a preview the tile falls back to its title.
+The landing page has two sections, chosen by the `kind` field in the registry:
+
+- **`effect`**: a full showcase (big preview tile, page at `/effects/<slug>/`)
+- **`property`**: a single CSS property worth remembering (compact tile that shows its `declaration`, e.g. `text-wrap: balance`, page at `/properties/<slug>/`)
+
+1. **Register it** in `src/data/effects.ts` (kind, slug, title, summary, tags, tech, optional declaration and source).
+2. **Create the page** `src/pages/effects/<slug>.astro` or `src/pages/properties/<slug>.astro` wrapped in `<EffectLayout slug="<slug>">`. Put the demo in the default slot and the explanation in `<Fragment slot="notes">`.
+3. **Give it a tile preview** in `src/components/previews/<Name>Preview.astro`, an absolutely positioned, CSS-only teaser. Map the slug to it in `src/components/EffectTile.astro`. Optional for properties; an effect without one falls back to its title.
 
 Demo assets go in `public/demo/<slug>/`.
 

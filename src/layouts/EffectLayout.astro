@@ -1,22 +1,24 @@
 ---
 import BaseLayout from './BaseLayout.astro';
-import { getEffect } from '../data/effects';
+import { getEntry } from '../data/effects';
 
 interface Props {
   slug: string;
 }
 
-const effect = getEffect(Astro.props.slug);
+const effect = getEntry(Astro.props.slug);
 ---
 
 <BaseLayout title={`${effect.title} — CSS Effect Collection`} description={effect.summary}>
   <header class="effect-head">
-    <a class="back mono" href="/">← All effects</a>
+    <a class="back mono" href={effect.kind === 'effect' ? '/#effects' : '/#properties'}>← All {effect.kind === 'effect' ? 'effects' : 'properties'}</a>
     <div class="meta mono">
+      <span class="chip kind">{effect.kind === 'effect' ? 'Effect showcase' : 'Property'}</span>
       <span class="chip" data-tech={effect.tech}>{effect.tech}</span>
       {effect.tags.map((t) => <span class="chip">{t}</span>)}
     </div>
     <h1>{effect.title}</h1>
+    {effect.declaration && <p class="declaration"><code>{effect.declaration}</code></p>}
     <p class="summary">{effect.summary}</p>
     {
       effect.source && (
@@ -78,6 +80,16 @@ const effect = getEffect(Astro.props.slug);
     text-transform: uppercase;
     font-size: clamp(2.6rem, 7vw, 5rem);
     line-height: 0.92;
+  }
+
+  .kind {
+    color: var(--ink);
+    border-color: #4a4843;
+  }
+
+  .declaration {
+    margin: 1rem 0 0;
+    font-size: 1.1rem;
   }
 
   .summary {

@@ -1,20 +1,30 @@
 export type Tech = 'CSS' | 'CSS + JS' | 'WebGL';
 
-export interface Effect {
-  /** URL segment: /effects/<slug>/ — also picks the tile preview */
+/**
+ * effect   — a showcase: a full demo of something built from several pieces
+ * property — a single CSS property/value worth keeping in mind, with a small demo
+ */
+export type Kind = 'effect' | 'property';
+
+export interface Entry {
+  kind: Kind;
+  /** URL segment: /effects/<slug>/ or /properties/<slug>/ — also picks the tile preview */
   slug: string;
   title: string;
   summary: string;
   tags: string[];
   tech: Tech;
+  /** for properties: the declaration to show on the tile, e.g. `text-wrap: balance` */
+  declaration?: string;
   /** where I first saw it */
   source?: { label: string; url: string };
   /** ISO date it was added to the collection */
   added: string;
 }
 
-export const effects: Effect[] = [
+export const entries: Entry[] = [
   {
+    kind: 'effect',
     slug: 'chromatic-aberration-scroll',
     title: 'Chromatic Aberration Scroll',
     summary:
@@ -29,8 +39,15 @@ export const effects: Effect[] = [
   },
 ];
 
-export const getEffect = (slug: string): Effect => {
-  const effect = effects.find((e) => e.slug === slug);
-  if (!effect) throw new Error(`Unknown effect: ${slug}`);
-  return effect;
+const newestFirst = (a: Entry, b: Entry) => b.added.localeCompare(a.added);
+
+export const effects = entries.filter((e) => e.kind === 'effect').sort(newestFirst);
+export const properties = entries.filter((e) => e.kind === 'property').sort(newestFirst);
+
+export const hrefFor = (e: Entry) => `/${e.kind === 'effect' ? 'effects' : 'properties'}/${e.slug}/`;
+
+export const getEntry = (slug: string): Entry => {
+  const entry = entries.find((e) => e.slug === slug);
+  if (!entry) throw new Error(`Unknown entry: ${slug}`);
+  return entry;
 };

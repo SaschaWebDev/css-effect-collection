@@ -1,13 +1,13 @@
 ---
-import type { Effect } from '../data/effects';
+import { hrefFor, type Entry } from '../data/effects';
 import ChromaticAberrationScrollPreview from './previews/ChromaticAberrationScrollPreview.astro';
 
 interface Props {
-  effect: Effect;
+  effect: Entry;
   index: number;
 }
 
-/* slug → preview component. Add a line here when adding an effect. */
+/* slug → preview component. Add a line here when adding an effect (properties are optional). */
 const previews: Record<string, any> = {
   'chromatic-aberration-scroll': ChromaticAberrationScrollPreview,
 };
@@ -16,11 +16,21 @@ const { effect, index } = Astro.props;
 const Preview = previews[effect.slug];
 ---
 
-<a class="tile" href={`/effects/${effect.slug}/`}>
-  <div class="frame">
-    {Preview ? <Preview /> : <div class="fallback mono">{effect.title}</div>}
-    <span class="num mono">{String(index + 1).padStart(2, '0')}</span>
-  </div>
+<a class="tile" data-kind={effect.kind} href={hrefFor(effect)}>
+  {
+    effect.kind === 'effect' ? (
+      <div class="frame">
+        {Preview ? <Preview /> : <div class="fallback mono">{effect.title}</div>}
+        <span class="num mono">{String(index + 1).padStart(2, '0')}</span>
+      </div>
+    ) : (
+      <div class="decl">
+        {Preview && <Preview />}
+        <span class="num mono">{String(index + 1).padStart(2, '0')}</span>
+        <code>{effect.declaration ?? effect.title}</code>
+      </div>
+    )
+  }
   <div class="body">
     <div class="row">
       <h2>{effect.title}</h2>
@@ -56,6 +66,36 @@ const Preview = previews[effect.slug];
     position: relative;
     aspect-ratio: 4 / 3;
     border-bottom: 1px solid var(--line);
+  }
+
+  /* property tiles: no big preview, the declaration is the headline */
+  .decl {
+    position: relative;
+    min-height: 7.5rem;
+    display: flex;
+    align-items: flex-end;
+    padding: 2.6rem 1.2rem 1rem;
+    overflow: hidden;
+    border-bottom: 1px solid var(--line);
+    background: repeating-linear-gradient(
+      -45deg,
+      transparent 0 10px,
+      color-mix(in srgb, var(--ink) 3%, transparent) 10px 11px
+    );
+  }
+
+  .decl code {
+    position: relative;
+    font-size: 1.05rem;
+    color: var(--accent-2);
+    background: none;
+    border: 0;
+    padding: 0;
+    word-break: break-word;
+  }
+
+  .tile[data-kind='property'] h2 {
+    font-size: 1.25rem;
   }
 
   .fallback {
